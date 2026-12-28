@@ -29,6 +29,20 @@ jobs:
       - if: env.SIGN != 'true'
         uses: actions/upload-artifact@v4
         with: { name: ios-simulator-app, path: mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app }
+      - name: Install and open it on a virtual iPhone
+        if: env.SIGN != 'true'
+        working-directory: mobile/ios/App
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$ID" com.collegibility.app
+          sleep 40
+          xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/ios-start.png"
+          xcrun simctl spawn "$ID" launchctl list | grep com.collegibility.app
+      - if: always() && env.SIGN != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-screenshot, path: ios-start.png, if-no-files-found: ignore }
       - name: Sign and upload
         if: env.SIGN == 'true'
         working-directory: mobile/ios/App

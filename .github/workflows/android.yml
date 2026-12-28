@@ -27,6 +27,24 @@ jobs:
         working-directory: mobile/android
       - uses: actions/upload-artifact@v4
         with: { name: android-test-apk, path: mobile/android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Build the store version with a throwaway key, for the phone test only
+        working-directory: mobile/android
+        env: { ANDROID_KEYSTORE_PASSWORD: throwaway, ANDROID_KEYSTORE_PATH: "${{ runner.temp }}/test.keystore" }
+        run: |
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE_PATH" -storetype PKCS12 -alias upload -keyalg RSA -validity 2 -storepass throwaway -dname CN=test
+          ./gradlew --no-daemon assembleRelease
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Install and open the store version on a virtual phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: bash tools/android-smoke-test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: android-phone-screenshots, path: android-*.png, if-no-files-found: ignore }
       - name: Signed bundle for Google Play
         if: env.KEYSTORE != ''
         working-directory: mobile/android
