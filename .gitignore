@@ -1,0 +1,11 @@
+node_modules/
+dist/
+mobile/www/
+*.keystore
+*.jks
+*.p8
+*.p12
+PRIVATE*/
+_to_delete/
+.DS_Store
+original-extension-backup/

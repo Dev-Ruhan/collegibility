@@ -1,0 +1,27 @@
+{
+  "name": "collegibility-mobile",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Collegibility for Android and iOS (Capacitor). Shared app code lives in ../admit-compass.",
+  "type": "module",
+  "scripts": {
+    "sync": "node ../tools/build.mjs && cap sync",
+    "sync:android": "node ../tools/build.mjs && cap sync android",
+    "sync:ios": "node ../tools/build.mjs && cap sync ios",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

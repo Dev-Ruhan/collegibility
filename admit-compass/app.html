@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef1ec">
+  <title>Collegibility</title>
+  <!-- build:head -->
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><div><h1>Collegibility</h1><p>College chances, from your own numbers</p></div></div>
+    <p id="private-note" class="private" role="note">Stays on this computer. No account, no uploads.</p>
+    <button id="btn-menu" type="button" class="menubtn" aria-expanded="false" aria-controls="actions">Menu</button>
+    <div id="actions" class="actions">
+      <button id="btn-theme" type="button" class="ghost"></button>
+      <button id="btn-export" type="button" class="ghost">Export</button>
+      <button id="btn-import" type="button" class="ghost">Import</button>
+      <input id="import-file" class="sr" type="file" accept="application/json,.json" aria-label="Import a profile file" tabindex="-1">
+      <button id="btn-reset" type="button" class="ghost">Erase data</button>
+    </div>
+  </header>
+  <div class="layout">
+    <nav id="nav" class="nav" role="tablist" aria-label="Sections" aria-orientation="vertical"></nav>
+    <main class="main">
+      <div id="summary" class="summary" aria-label="Your snapshot"></div>
+      <section id="panel" class="panel" role="tabpanel" tabindex="-1"></section>
+      <footer class="foot">
+        <p>A rough guide from approximate public averages, not a prediction. Not affiliated with any college or the College Board.</p>
+        <p><a href="privacy.html">Privacy</a> <a href="support.html">Support &amp; about</a></p>
+      </footer>
+    </main>
+  </div>
+  <nav id="mobnav" class="mobnav" aria-label="Main"></nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- build:native -->
+  <script src="data/colleges.js"></script>
+  <script src="data/ap-courses.js"></script>
+  <script src="lib/platform.js"></script>
+  <script src="lib/gpa.js"></script>
+  <script src="lib/activities.js"></script>
+  <script src="lib/model.js"></script>
+  <script src="lib/pdf-text.js"></script>
+  <script src="lib/report-card.js"></script>
+  <script src="app.js"></script>
+  <!-- build:web -->
+</body>
+</html>

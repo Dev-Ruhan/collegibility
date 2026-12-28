@@ -1,0 +1,13 @@
+{
+  "appId": "com.collegibility.app",
+  "appName": "Collegibility",
+  "webDir": "www",
+  "backgroundColor": "#eef1ec",
+  "loggingBehavior": "debug",
+  "android": { "minWebViewVersion": 111 },
+  "ios": { "contentInset": "never" },
+  "server": { "errorPath": "update-webview.html" },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 3000, "backgroundColor": "#4f46e5", "showSpinner": false }
+  }
+}

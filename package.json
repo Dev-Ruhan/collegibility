@@ -1,0 +1,11 @@
+{
+  "name": "collegibility-all",
+  "private": true,
+  "description": "One codebase, four apps: Chrome extension, website, Android, iOS.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "npm test --prefix admit-compass",
+    "sync": "npm run sync --prefix mobile"
+  },
+  "engines": { "node": ">=22" }
+}

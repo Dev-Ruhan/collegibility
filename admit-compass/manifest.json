@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Collegibility",
+  "version": "1.1.0",
+  "description": "Enter your GPA, SAT, AP classes, grades and activities to see which colleges you meet the standards for and where you are most likely to get in. Private: everything stays on your computer.",
+  "minimum_chrome_version": "111",
+  "action": {
+    "default_title": "Open Collegibility",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

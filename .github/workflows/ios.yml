@@ -1,0 +1,58 @@
+name: iOS app
+# Runs on Apple hardware in the cloud, so no Mac is needed.
+# Every run checks that the app builds. With the four APPLE_/ASC_ secrets set and "upload" ticked,
+# it signs the app and sends it to App Store Connect (TestFlight).
+on:
+  workflow_dispatch:
+    inputs:
+      upload: { description: Sign and send to App Store Connect, type: boolean, default: false }
+  push: { branches: [main], paths: ['admit-compass/**', 'mobile/**', 'tools/**', 'assets/**', '.github/workflows/ios.yml'] }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-26
+    env: { SIGN: "${{ github.event_name == 'workflow_dispatch' && inputs.upload }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run sync:ios
+        working-directory: mobile
+      - name: Check that the app builds
+        if: env.SIGN != 'true'
+        working-directory: mobile/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - if: env.SIGN != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: ios-simulator-app, path: mobile/ios/App/build/Build/Products/Debug-iphonesimulator/App.app }
+      - name: Sign and upload
+        if: env.SIGN == 'true'
+        working-directory: mobile/ios/App
+        env:
+          RELEASE: "1"
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          node ../../../tools/build.mjs
+          VERSION=$(node -p "require('../../../admit-compass/manifest.json').version")
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.p8"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" archive
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/export -exportOptionsPlist build/export.plist \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          rm "$RUNNER_TEMP/key.p8"
