@@ -20,5 +20,6 @@ adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity
 wait_for "Remove this sitting"
 echo "PASS  data survives closing the app"
 adb shell input keyevent KEYCODE_BACK; sleep 2
-if adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "FAIL  the app crashed"; adb logcat -d | grep -A25 "FATAL EXCEPTION"; exit 1; fi
+# Only count crashes of this app: the screen-reading tool used above sometimes crashes by itself.
+if adb logcat -d | grep -E "AndroidRuntime: Process: $PKG|ANR in $PKG"; then echo "FAIL  the app crashed"; adb logcat -d | grep -A25 "Process: $PKG"; exit 1; fi
 echo "ALL PHONE CHECKS PASSED"
