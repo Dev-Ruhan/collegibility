@@ -22,6 +22,6 @@
     "@capacitor/splash-screen": "^9.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.7.2"
+    "@capacitor/cli": "^9.2.1"
   }
 }

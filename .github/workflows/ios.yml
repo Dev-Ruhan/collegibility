@@ -8,14 +8,15 @@ on:
       upload: { description: Sign and send to App Store Connect, type: boolean, default: false }
   push: { branches: [main], paths: ['admit-compass/**', 'mobile/**', 'tools/**', 'assets/**', '.github/workflows/ios.yml'] }
 permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ inputs.upload }}", cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27 # Capacitor 9 needs Xcode 27
     env: { SIGN: "${{ github.event_name == 'workflow_dispatch' && inputs.upload }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 24 }
       - run: npm test
       - run: npm ci
         working-directory: mobile

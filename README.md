@@ -21,4 +21,4 @@ Edit the files in `admit-compass/`. All four versions pick up the change. Raise 
     python admit-compass/tests/e2e/run_e2e.py     drives the real extension
     python admit-compass/tests/e2e/run_web.py     drives the website and phone screens
 
-Needs Node 22. The folder `admit-compass` keeps its old name so an installed extension keeps its saved data.
+Needs Node 24. To build on your own machine: Android Studio with SDK 37, or a Mac with Xcode 27. The folder `admit-compass` keeps its old name so an installed extension keeps its saved data.

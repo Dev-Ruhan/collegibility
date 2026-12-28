@@ -7,5 +7,5 @@
     "test": "npm test --prefix admit-compass",
     "sync": "npm run sync --prefix mobile"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=24" }
 }
