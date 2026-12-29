@@ -57,35 +57,136 @@
     return { nameCell, grades };
   }
 
-  function parse(lines) {
+  /* ---------- which grade (9-12) was each class taken in? ----------
+   * A transcript lists several years, and usually also prints the student's CURRENT grade at the top.
+   * So the year comes from, in order: the row itself, the section or column heading above it, and only
+   * then the grade at the top. When that last guess is not trustworthy the year is left blank. */
+
+  const WORD_GRADE = { freshman: 9, sophomore: 10, junior: 11, senior: 12, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
+  const GRADE_MARK = /\b(?:grade|gr|grd)\.?\s*(?:level|lvl)?\s*[:#-]?\s*(0?9|10|11|12)(?![\d.%])(?!\s*(?:st|nd|rd|th)?\s*(?:period|quarter))|\b(9|10|11|12)\s?th[\s-]*(?:grade|gr)\b|\b(ninth|tenth|eleventh|twelfth)[\s-]+grade\b|\b(freshman|sophomore|junior|senior)\s+year\b/gi;
+  const SCHOOL_YEAR = /\b(20\d\d)\s*[-\u2013\u2014/]\s*(20\d\d|\d\d)\b|\b(fall|autumn|spring|summer)\s+(?:semester\s+|term\s+)?(20\d\d)\b/gi;
+  const INFO_LINE = /\b(student|name|id|dob|birth|counselor|homeroom|address|current)\b/i;
+
+  const gradeMarks = (line) => [...line.matchAll(GRADE_MARK)].map((m) => String(Number(m[1] || m[2]) || WORD_GRADE[(m[3] || m[4]).toLowerCase()]));
+  /** School years as the year they start in: "2024-25" and "Spring 2025" are both 2024. */
+  function schoolYears(line) {
     const out = [];
-    const skipped = [];
-    const seen = new Set();
-    let detectedYear = null;
-    for (const line of lines || []) {
-      const ym = /\bgrade(?:\s*level)?\s*[:#]?\s*(9|10|11|12)\b/i.exec(line);
-      if (ym && !detectedYear) detectedYear = ym[1];
-      if (/\b(gpa|credits? earned|total credits|cumulative|class rank)\b/i.test(line)) { skipped.push(line); continue; }
-      const r = parseLine(line);
-      if (!r) { skipped.push(line); continue; }
-      const name = cleanName(r.nameCell);
-      if (!name || seen.has(name.toLowerCase())) continue;
-      seen.add(name.toLowerCase());
-      const final = r.grades[r.grades.length - 1];
-      const level = detectLevel(name);
-      const apMatch = level === 'AP' ? APCourses.match(name) : null;
-      out.push({
-        name: apMatch || name,
-        originalName: name,
-        level,
-        grades: r.grades,
-        grade: final,
-        letter: GPA.toLetter(final),
-        credits: 1,
-        year: detectedYear
-      });
+    for (const m of line.matchAll(SCHOOL_YEAR)) {
+      if (m[1]) { if (Number(m[2]) % 100 === (Number(m[1]) + 1) % 100) out.push(Number(m[1])); }
+      else out.push(Number(m[4]) - (/spring|summer/i.test(m[3]) ? 1 : 0));
     }
-    return { courses: out, skipped, detectedYear };
+    return out;
+  }
+  const splitCells = (line) => line.split(/\s{2,}|\t+/).map((c) => c.trim()).filter(Boolean);
+  const isGradeColumn = (c) => /^(gr|grd|grade)\.?\s*(level|lvl)$|^gr\.?$/i.test(c);
+
+  /** Side-by-side years: "English 9  A   English 10  B" -> one piece per course. */
+  function splitColumns(line) {
+    const parts = [];
+    let cur = [], graded = false;
+    for (const c of splitCells(line)) {
+      const isName = !isGradeCell(c) && !isPeriodCell(c) && letters(c) >= 3;
+      if (isName && graded) { parts.push(cur); cur = []; graded = false; }
+      if (isGradeCell(c) && cur.length) graded = true;
+      cur.push(c);
+    }
+    if (cur.length) parts.push(cur);
+    return parts.map((x) => x.join('   '));
+  }
+
+  function parse(lines) {
+    const found = [];
+    const skipped = [];
+    const pairs = [];          // [grade, school year] printed on the same line
+    const allYears = new Set();
+    let headerGrade = null;    // the student's grade as printed at the top
+    let section = {};          // what the latest heading said: {grade} and/or {sy}
+    let columns = null;        // the same, for years printed side by side
+    let gradeCol = -1;         // position of a "Grade Level" column, if the table has one
+    const sectionGrades = new Set();
+
+    const add = (text, where) => {
+      const r = parseLine(text);
+      if (!r) return false;
+      const name = cleanName(r.nameCell);
+      if (name) found.push({ name, grades: r.grades, where });
+      return Boolean(name);
+    };
+
+    for (const line of lines || []) {
+      const summary = /\b(gpa|credits? earned|total credits|cumulative|class rank)\b/i.test(line);
+      const marks = gradeMarks(line), years = schoolYears(line);
+      const cells = splitCells(line);
+      const row = summary ? null : parseLine(line);
+
+      if (!row) {
+        const info = INFO_LINE.test(line);
+        if (!summary) years.forEach((y) => allYears.add(y));
+        if (marks.length === 1 && years.length === 1 && !summary) pairs.push([Number(marks[0]), years[0]]);
+        if (summary) { /* totals never start a section */ }
+        else if (marks.length === 1 && info) headerGrade = headerGrade || marks[0];
+        else if (marks.length > 1 || years.length > 1) {
+          columns = marks.length >= years.length ? marks.map((g) => ({ grade: g })) : years.map((y) => ({ sy: y }));
+          marks.forEach((g) => sectionGrades.add(g));
+        } else if (marks.length === 1) {
+          section = { grade: marks[0], sy: years[0] }; columns = null; sectionGrades.add(marks[0]);
+        } else if (years.length === 1 && !info) {
+          section = section.grade && section.sy == null ? { grade: section.grade, sy: years[0] } : { sy: years[0] }; columns = null;
+        } else if (years.length === 1) section = { sy: years[0] };
+        const at = cells.findIndex(isGradeColumn);
+        if (at >= 0 && cells.length >= 3) gradeCol = at;
+        skipped.push(line);
+        continue;
+      }
+
+      if (columns) {
+        const parts = splitColumns(line);
+        // A short row cannot be matched to its column safely, so its year stays blank.
+        let any = false;
+        parts.forEach((part, i) => { any = add(part, parts.length === columns.length ? columns[i] : { unsure: true }) || any; });
+        if (!any) skipped.push(line);
+        continue;
+      }
+      const cell = gradeCol >= 0 && /^(0?9|10|11|12)$/.test(cells[gradeCol] || '') ? String(Number(cells[gradeCol])) : null;
+      years.forEach((y) => allYears.add(y));
+      const own = cell ? { grade: cell } : marks.length === 1 ? { grade: marks[0] } : years.length === 1 ? { sy: years[0] } : section;
+      if (!add(line, own)) skipped.push(line);
+    }
+
+    // A single heading with no student line above it ("Grade Level: 11") is the header itself.
+    if (!headerGrade && sectionGrades.size === 1) headerGrade = [...sectionGrades][0];
+
+    // Turn school years into grades: from a line that names both, otherwise the newest year is the current grade.
+    let base = null;
+    const offsets = new Set(pairs.map(([g, y]) => y - g));
+    if (offsets.size === 1) base = [...offsets][0];
+    else if (!offsets.size && headerGrade && allYears.size) base = Math.max(...allYears) - Number(headerGrade);
+    const fromYear = (sy) => { const g = base == null || sy == null ? NaN : sy - base; return g >= 9 && g <= 12 ? String(g) : null; };
+
+    // Is the one grade at the top believable for every class? Not on a transcript, not for more classes than fit
+    // in a year, and not when a class name says otherwise ("English 9" for an 11th grader).
+    const text = (lines || []).join('\n');
+    const nameGrade = (n) => (/\b(?:english|ela|language arts|pe|physical education|health)\s+(9|10|11|12)\b/i.exec(n) || [])[1];
+    const oneYear = sectionGrades.size <= 1 && allYears.size <= 1;
+    const suspicious = oneYear && (/\btranscript\b/i.test(text) || found.length > 10 || found.some((f) => nameGrade(f.name) && headerGrade && nameGrade(f.name) !== headerGrade));
+
+    const out = [];
+    const seen = new Set();
+    for (const f of found) {
+      let year = null;
+      if (!suspicious && !f.where.unsure) {
+        year = f.where.grade || fromYear(f.where.sy);
+        if (!year && f.where.sy == null && oneYear) year = headerGrade;
+      }
+      const key = f.name.toLowerCase() + '|' + (year || '');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const final = f.grades[f.grades.length - 1];
+      const level = detectLevel(f.name);
+      const apMatch = level === 'AP' ? APCourses.match(f.name) : null;
+      out.push({ name: apMatch || f.name, originalName: f.name, level, grades: f.grades, grade: final, letter: GPA.toLetter(final), credits: 1, year });
+    }
+    return { courses: out, skipped, detectedYear: headerGrade };
   }
 
   return { parse, parseLine, detectLevel, cleanName };

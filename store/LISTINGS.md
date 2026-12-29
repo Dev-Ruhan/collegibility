@@ -19,6 +19,7 @@ Which colleges fit your numbers? Collegibility compares your GPA, test scores, c
 - Import classes from a report card PDF and check them before saving
 - Add AP classes, exam scores, clubs, sports, jobs and volunteering
 - Compare yourself with more than 70 colleges, or add your own
+- See scholarships at the colleges on your list
 - See why: each college shows a check of SAT, GPA, rigor and activities
 
 PRIVATE. No account, no ads, no tracking. What you enter stays on your device, and report cards are read on your device. The app works without a connection.

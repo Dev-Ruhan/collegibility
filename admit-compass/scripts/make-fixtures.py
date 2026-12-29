@@ -53,3 +53,13 @@ img = Image.new('RGB', (200, 100), 'white')
 c = canvas.Canvas(os.path.join(OUT, 'scanned-like.pdf'), pagesize=letter)
 c.drawImage(ImageReader(img), 72, 600, 300, 150); c.save()
 print('fixtures written:', os.listdir(OUT))
+
+# 4) A transcript with several school years and the student's current grade at the top
+YEARS = [('Grade 9', '2023-2024', [('English 9', 'A'), ('Biology', 'B+'), ('Geometry', 'A-'), ('Band', 'A')]),
+         ('Grade 10', '2024-2025', [('English 10', 'A-'), ('Chemistry Honors', 'B+'), ('Algebra II', 'B'), ('Band', 'A')]),
+         ('Grade 11', '2025-2026', [('AP English Language', 'A'), ('AP Biology', 'A-'), ('Precalculus', 'B+')])]
+html = '<html><body style="font-family:Arial;margin:48px"><h2>Westview High School Transcript</h2><p>Student: Jordan Lee &nbsp;&nbsp; Student ID: 123456 &nbsp;&nbsp; Current Grade: 11</p>' + ''.join(
+    f'<h4>{g} &nbsp;&nbsp; {y}</h4><table style="width:100%;font-size:13px" border="1" cellpadding="5"><tr><th align="left">Course</th><th>Final</th><th>Credit</th></tr>' + ''.join(f'<tr><td>{n}</td><td align="center">{m}</td><td align="center">1.0</td></tr>' for n, m in rows) + '</table>' for g, y, rows in YEARS) + '<p>Cumulative GPA: 3.61</p></body></html>'
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(); pg.set_content(html)
+    pg.pdf(path=os.path.join(OUT, 'transcript-years.pdf'), format='Letter'); b.close()

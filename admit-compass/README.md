@@ -28,6 +28,7 @@ Needs Chrome 111 or newer. After editing files, click the reload arrow on the ex
 | **AP classes** | A dropdown of every College Board AP course (plus "Other AP course") with year, class grade and exam score. AP classes also appear on Grades, so you enter them once. |
 | **Activities** | Extracurriculars, clubs, nonprofit/volunteering, jobs, other. Role, level of recognition, grades involved, hours and weeks. Produces an activity index. |
 | **Preferred colleges** | Pick colleges (type to search 70+, or add your own with its numbers). Next to each: a **Meets standards / Within reach / Below standards** badge and an estimated chance. Select one to see the SAT range with your score marked and a check of SAT, GPA, course rigor and activities. |
+| **Scholarships** | For each preferred college: merit scholarships, who can get them and a link to the official site, plus state programs such as Bright Futures. |
 | **My matches** | Every college ranked by estimated chance, grouped Likely / Target / Reach / Long shot, with search, type, state and "only where I meet standards" filters. |
 
 Your data can be exported to a JSON file, imported again, or erased from the header.
@@ -39,6 +40,7 @@ Runs entirely in the page with a small built-in PDF reader (`lib/pdf-text.js`), 
 - Works with PDFs that contain real text (most school portals and printed-to-PDF pages), including compressed and object-stream PDFs and common font encodings. Tested with PDFs from Chromium and ReportLab.
 - **Cannot read scanned or photographed paper cards** (no OCR) or password-protected PDFs. It says so instead of guessing.
 - Layouts vary by school. That is why the result is an editable review table and nothing is imported until you click Import. Please check every row.
+- Works out which grade (9 to 12) each class was taken in from headings, school years, a grade-level column or side-by-side years. When the PDF does not say, the year is left blank for you to choose.
 - Recognises AP nicknames (APUSH, AP Calc BC, AP Lang...), Honors/Pre-AP/IB/dual-enrollment from the course name, and a "Grade Level" line for the year. The PDF itself is never saved.
 
 ## What the numbers mean
@@ -70,6 +72,7 @@ lib/pdf-text.js      Dependency-free PDF text reader
 lib/report-card.js   Turns PDF text lines into course rows
 data/colleges.js     Approximate college profiles
 data/ap-courses.js   AP course list with nicknames
+data/scholarships.js Scholarships by college (update every fall)
 tests/               Unit tests (node:test) and a real-Chromium end-to-end test
 scripts/             Generates the test PDFs
 ```

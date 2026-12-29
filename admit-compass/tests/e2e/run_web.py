@@ -25,8 +25,8 @@ def serve(folder):
     return s, f'http://localhost:{s.server_port}/'
 
 OVERFLOW = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
-TABS = ['profile', 'sat', 'psat', 'grades', 'report', 'ap', 'activities', 'colleges', 'matches']
-GROUP = dict(profile='profile', sat='scores', psat='scores', grades='classes', report='classes', ap='classes', activities='activities', colleges='colleges', matches='colleges')
+TABS = ['profile', 'sat', 'psat', 'grades', 'report', 'ap', 'activities', 'colleges', 'matches', 'scholarships']
+GROUP = dict(profile='profile', sat='scores', psat='scores', grades='classes', report='classes', ap='classes', activities='activities', colleges='colleges', matches='colleges', scholarships='colleges')
 
 def go(page, tab):
     if page.locator('#mobnav').is_visible():
@@ -57,6 +57,26 @@ def fill_in(page):
     for q in ['University of Florida', 'Georgia Institute', 'University of South Florida']:
         page.fill('#college-input', q); page.click(f'.suggest button:has-text("{q}")'); page.wait_for_selector(f'.detail h3:has-text("{q}")')
 
+def check_years(browser):
+    """A transcript import sorts classes by year and repairs an earlier import that put everything in grade 11."""
+    server, url = serve('dist/web'); page = browser.new_context(viewport=dict(width=390, height=844), device_scale_factor=2, is_mobile=True, has_touch=True).new_page()
+    page.goto(url); page.wait_for_selector('body.ready'); page.wait_for_timeout(500)
+    page.evaluate("""() => { const c = (n, g) => ({ id: n, name: n, level: 'Regular', grade: g, year: '11', credits: '1', exam: '' });
+      return Platform.storage.set({ v: 1, courses: [c('English 9', 'A'), c('Biology', 'B+')], ui: { tab: 'report' } }); }""")
+    page.reload(); page.wait_for_selector('body.ready')
+    page.set_input_files('#pdf-file', os.path.join(FIX, 'transcript-years.pdf')); page.wait_for_selector('button.primary:has-text("classes")')
+    check('transcript: each class shows its own year', 'grade 9 (4), grade 10 (4), grade 11 (3)' in page.inner_text('#panel'), page.inner_text('#panel')[:900])
+    check('transcript: wrong years from before are pointed out', page.locator('text=will be corrected').count() == 2)
+    page.wait_for_timeout(700); page.screenshot(path=os.path.join(SHOTS, 'years-review.png'))
+    page.click('button.primary:has-text("classes")'); page.wait_for_timeout(700)
+    years = {}
+    for y in page.eval_on_selector_all('select[aria-label="Grade level of class"]', 'els => els.map(e => e.value)'): years[y] = years.get(y, 0) + 1
+    check('transcript: no duplicates and nothing left in the wrong year', years == {'9': 4, '10': 4, '11': 3}, years)
+    page.click('#tab-report'); page.wait_for_timeout(300)
+    page.set_input_files('#pdf-file', os.path.join(FIX, 'transcript-years.pdf')); page.wait_for_selector('text=Import 0 classes')
+    check('transcript: importing the same file again changes nothing', page.locator('button.primary').is_disabled())
+    page.context.close(); server.shutdown()
+
 def run(browser, folder, tag, size, phone, scale=2):
     server, url = serve(folder)
     native = folder != 'dist/web'
@@ -70,6 +90,10 @@ def run(browser, folder, tag, size, phone, scale=2):
     check(f'{tag}: starts as {"native" if native else "web"}', page.evaluate('Platform.kind') == ('native' if native else 'web'))
     fill_in(page)
     check(f'{tag}: no stray null or undefined on screen', not any(w in page.inner_text('#panel').split() for w in ('null', 'undefined')))
+    go(page, 'scholarships'); t = page.inner_text('#panel')
+    check(f'{tag}: scholarships show every preferred college', page.locator('.school').count() == 3 and all(x in t for x in ('University of Florida', 'Georgia Institute of Technology', 'University of South Florida')), t[:300])
+    check(f'{tag}: scholarships use the home state', 'Florida Bright Futures' in t and 'Your SAT is high enough (1400)' in t and page.locator('.notforyou').count() == 2, page.locator('.notforyou').count())
+    check(f'{tag}: outside links open separately', page.eval_on_selector_all('#panel a', "a => a.length > 5 && a.every(x => x.target === '_blank' && x.rel.includes('noopener') && x.href.startsWith('https://'))"))
     small = {}
     for t in TABS:
         go(page, t)
@@ -109,6 +133,7 @@ def run(browser, folder, tag, size, phone, scale=2):
 
 with sync_playwright() as p:
     b = p.chromium.launch()
+    check_years(b)
     run(b, 'dist/web', 'web-phone', (390, 844), True)
     run(b, 'dist/web', 'web-desktop', (1440, 900), False, 1)
     if os.path.isdir(os.path.join(TOP, 'mobile', 'www', 'vendor')):

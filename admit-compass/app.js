@@ -17,7 +17,8 @@
     { id: 'ap', label: 'AP classes', hue: 5, group: 'classes' },
     { id: 'activities', label: 'Activities', hue: 0, group: 'activities' },
     { id: 'colleges', label: 'Preferred colleges', hue: 1, group: 'colleges' },
-    { id: 'matches', label: 'My matches', hue: 2, group: 'colleges' }
+    { id: 'matches', label: 'My matches', hue: 2, group: 'colleges' },
+    { id: 'scholarships', label: 'Scholarships', hue: 3, group: 'colleges' }
   ];
   // Phones show these five in a bar at the bottom; the tabs of the chosen one appear at the top.
   const GROUPS = [
@@ -175,7 +176,7 @@
         h('span', { class: 'bar' }, h('span', { class: 'fill', style: { width: (done / 5) * 100 + '%' } })))
     );
     // tab check marks
-    const doneByTab = { profile: st.gpaUW != null, sat: profile.sat.length > 0 && Model.satSummary(profile.sat).value != null, psat: Model.psatProjection(profile.psat) != null, grades: st.hasCourses, report: false, ap: st.rigor.ap > 0, activities: st.hasActivities, colleges: profile.colleges.length > 0, matches: false };
+    const doneByTab = { profile: st.gpaUW != null, sat: profile.sat.length > 0 && Model.satSummary(profile.sat).value != null, psat: Model.psatProjection(profile.psat) != null, grades: st.hasCourses, report: false, ap: st.rigor.ap > 0, activities: st.hasActivities, colleges: profile.colleges.length > 0, matches: false, scholarships: false };
     for (const t of TABS) {
       const b = document.getElementById('tab-' + t.id);
       if (b) b.classList.toggle('done', Boolean(doneByTab[t.id]));
@@ -400,7 +401,18 @@
 
   /* ---------- tab: Report card (PDF) ---------- */
 
-  const reportState = { status: '', warnings: [], rows: [], lines: [], skipped: [], year: '' };
+  const reportState = { status: '', warnings: [], rows: [], lines: [], skipped: [] };
+
+  /** The class already on the list that an imported row should update: same name and year, or the same class and
+   *  mark saved under a year this PDF does not list for it (an earlier import that got the year wrong). */
+  function matchExisting(r) {
+    const same = (x) => x.name.trim().toLowerCase() === r.name.trim().toLowerCase();
+    const exact = profile.courses.find((x) => same(x) && x.year === r.year);
+    if (exact) return exact;
+    const inPdf = reportState.rows.filter(same);
+    if (inPdf.length !== 1) return null;
+    return profile.courses.find((x) => same(x) && (!r.year || !x.year || GPA.toLetter(x.grade) === GPA.toLetter(r.grade))) || null;
+  }
 
   RENDERERS.report = () => {
     const fileInput = h('input', { type: 'file', accept: 'application/pdf,.pdf', id: 'pdf-file', class: 'sr' });
@@ -421,11 +433,12 @@
       if (!r.ok) { reportState.status = r.error; renderPanel(); return; }
       const parsed = ReportCard.parse(r.lines);
       reportState.lines = r.lines; reportState.skipped = parsed.skipped;
-      reportState.year = parsed.detectedYear || profile.ui.year || '';
       reportState.rows = parsed.courses.map((c) => ({
-        keep: !profile.courses.some((x) => x.name.toLowerCase() === c.name.toLowerCase() && x.year === (c.year || reportState.year || '')),
-        name: c.name, level: c.level, grade: c.grade, year: c.year || reportState.year || '', grades: c.grades
+        keep: true,
+        name: c.name, level: c.level, grade: c.grade, year: c.year || '', grades: c.grades
       }));
+      // Leave out rows that would change nothing.
+      for (const r of reportState.rows) { const x = matchExisting(r); if (x && (!r.year || x.year === r.year)) r.keep = false; }
       reportState.status = parsed.courses.length ? `Found ${parsed.courses.length} possible classes. Check them below, fix anything that looks wrong, then import.` : 'The PDF was read, but no class rows were recognised. You can still add classes by hand on the Grades tab.';
       renderPanel();
     }
@@ -433,30 +446,38 @@
     const review = [];
     if (reportState.rows.length) {
       const body = h('tbody');
+      const moveHint = (r) => { const x = matchExisting(r); return x && x.year && r.year && x.year !== r.year ? h('span', { class: 'hint', text: `on your list as grade ${x.year}; will be corrected` }) : null; };
       reportState.rows.forEach((r) => {
         body.append(h('tr', { class: 'rowin' },
           h('td', {}, h('input', { type: 'checkbox', checked: r.keep, 'aria-label': 'Import ' + r.name, onchange: (e) => { r.keep = e.target.checked; updateBtn(); } })),
           h('td', {}, input(r, 'name', { maxlength: 90, 'aria-label': 'Course name' })),
           h('td', {}, select(GPA.LEVELS.map((l) => [l, l]), r.level, (v) => { r.level = v; }, 'Level')),
           h('td', {}, input(r, 'grade', { maxlength: 6, 'aria-label': 'Grade' }), r.grades.length > 1 ? h('span', { class: 'hint', text: 'found: ' + r.grades.join(', ') }) : null),
-          h('td', {}, select(yearOptions('\u2014'), r.year, (v) => { r.year = v; }, 'Grade level'))));
+          h('td', {}, select(yearOptions('\u2014'), r.year, (v) => { r.year = v; renderPanel(); }, 'Grade level'), moveHint(r))));
       });
       const btn = h('button', { type: 'button', class: 'btn primary' });
+      const blank = reportState.rows.filter((r) => !r.year).length;
+      const counts = YEARS.map((y) => [y, reportState.rows.filter((r) => r.year === y).length]).filter((x) => x[1]);
+      const yearNote = h('p', { class: 'note' + (blank ? ' warn' : ''), text: blank
+        ? `The PDF does not clearly say which grade ${blank === 1 ? 'one class was' : blank + ' classes were'} taken in. Choose it in the \u201cTaken in\u201d column, or fill the blanks together:`
+        : 'Taken in: ' + counts.map(([y, n]) => `grade ${y} (${n})`).join(', ') + '. Change any that are wrong.' });
+      const fillBlanks = blank ? h('div', { class: 'row' }, YEARS.map((y) => h('button', { type: 'button', class: 'btn small', text: 'Blanks to grade ' + y, onclick: () => { for (const r of reportState.rows) if (!r.year) r.year = y; renderPanel(); } }))) : null;
       const updateBtn = () => { const n = reportState.rows.filter((r) => r.keep).length; btn.textContent = `Import ${n} class${n === 1 ? '' : 'es'}`; btn.disabled = !n; };
       updateBtn();
       btn.addEventListener('click', () => {
-        let added = 0;
+        let added = 0, updated = 0;
         for (const r of reportState.rows.filter((x) => x.keep && x.name.trim())) {
           if (profile.courses.length >= 120) break;
-          const dup = profile.courses.find((x) => x.name.toLowerCase() === r.name.trim().toLowerCase() && x.year === r.year);
-          if (dup) { dup.grade = r.grade; dup.level = r.level; continue; }
+          const dup = matchExisting(r);
+          if (dup) { dup.grade = r.grade; dup.level = r.level; dup.year = r.year || dup.year; updated++; continue; }
           profile.courses.push({ id: uid(), name: r.name.trim(), level: r.level, grade: r.grade, year: r.year, credits: '1', exam: '' }); added++;
         }
-        save(); reportState.rows = []; reportState.status = `Imported ${added} new class${added === 1 ? '' : 'es'}.`;
+        save(); reportState.rows = []; reportState.status = `Imported ${added} new class${added === 1 ? '' : 'es'}${updated ? ` and updated ${updated}` : ''}.`;
         refreshSummary(); toast('Classes imported. Review them on the Grades tab.'); showTab('grades');
       });
       review.push(card('Review before importing',
         h('p', { class: 'note', text: 'The last grade in each row (usually the final or latest term) is used. Change it if your report card shows something different.' }),
+        yearNote, fillBlanks,
         h('div', { class: 'tablewrap' }, h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, ['', 'Class', 'Level', 'Grade', 'Taken in'].map((t) => h('th', { text: t })))), body)),
         h('div', { class: 'row' }, btn, h('button', { type: 'button', class: 'btn', onclick: () => { reportState.rows = []; reportState.status = ''; renderPanel(); }, text: 'Discard' }))));
     }
@@ -688,6 +709,7 @@
           h('p', {}, h('strong', { text: pct(ch.p) }), ` \u2014 ${ch.categoryLabel}. `, ch.stateNote ? `(${ch.stateNote}) ` : '', `Confidence: ${ch.confidence}${ch.confidence === 'low' ? ' (add more info)' : ''}.`),
           student.sat.source === 'psat' ? h('p', { class: 'hint', text: 'Uses a rough SAT projection from your PSAT.' }) : null,
           h('p', { class: 'hint', text: 'A rough estimate from public averages, not a prediction. It cannot see essays, recommendations, interviews or financial aid.' })) : note('Add a GPA, an SAT/PSAT score or your classes to see an estimate.'),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', text: 'See scholarships', onclick: () => showTab('scholarships') })),
         focus.custom ? h('button', { type: 'button', class: 'btn small', text: 'Delete this custom college', onclick: () => { profile.customColleges = profile.customColleges.filter((x) => x.id !== focus.id); profile.colleges = profile.colleges.filter((x) => x !== focus.id); save(); renderPanel(); } }) : '',
         h('p', { class: 'hint', text: 'College figures are approximate and change every year. Check the college\u2019s own Common Data Set before relying on a number.' }));
     }
@@ -760,6 +782,68 @@
         field('State', select([['', 'All states']].concat(states.map((s) => [s, s])), matchFilter.state, (v) => { matchFilter.state = v; renderResults(); }, 'State')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: matchFilter.onlyMeets, onchange: (e) => { matchFilter.onlyMeets = e.target.checked; renderResults(); } }), ' Only where I meet standards')),
       results);
+  };
+
+  /* ---------- tab: Scholarships ---------- */
+
+  const AID = {
+    merit: ['meets', 'Merit scholarships', ''],
+    few: ['close', 'Mostly need-based', 'Merit scholarships are rare here. Most aid depends on your family\u2019s finances.'],
+    need: ['close', 'Need-based only', 'This college does not give merit scholarships. Its aid depends on your family\u2019s finances and can be generous, so apply for financial aid.'],
+    unchecked: ['unknown', 'Not checked yet', 'We have not confirmed what this college offers. Its own site is the best place to look.']
+  };
+  const outLink = (url, text, primary) => h('a', { class: 'btn' + (primary ? ' primary' : ''), href: url, target: '_blank', rel: 'noopener noreferrer', text: text + ' \u2197' });
+
+  function stateAid(home, chosen, student) {
+    const st = Scholarships.STATE[home];
+    if (!st || !chosen.some((c) => c.state === home)) return null;
+    const sat = student.sat.source === 'sat' ? student.sat.value : null;
+    return card(st.name,
+      h('p', { class: 'note', text: `${st.text} For ${home} residents who go to college in ${home}.` }),
+      st.tiers.length ? h('ul', { class: 'awards' }, st.tiers.map(([name, cut, rest]) => {
+        const years = Object.keys(cut);
+        const passes = sat == null ? '' : sat >= Math.max(...Object.values(cut)) ? 'Your SAT is high enough' : sat < Math.min(...Object.values(cut)) ? `Your SAT is ${Math.min(...Object.values(cut)) - sat} points short` : 'Depends on your graduation year';
+        return h('li', {}, h('strong', { text: name }), h('span', { class: 'det', text: `SAT ${years.map((y) => `${cut[y]} (class of ${y})`).join(' or ')}, ${rest}.` }), passes ? h('span', { class: 'tagline', text: passes + ' (' + sat + ').' }) : null);
+      })) : null,
+      st.note ? note(st.note) : null,
+      h('div', { class: 'row' }, outLink(Scholarships.search(st.search), 'Find the official rules')));
+  }
+
+  RENDERERS.scholarships = () => {
+    const student = Model.buildStudent(profile);
+    const home = profile.student.state;
+    const chosen = profile.colleges.map(collegeById).filter(Boolean);
+    const title = h('h2', { text: 'Scholarships' });
+    if (!chosen.length) {
+      return h('div', { class: 'stack' }, title, card('Add colleges first', note('This page shows scholarships for the colleges on your Preferred colleges list.'),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary', onclick: () => showTab('colleges'), text: 'Choose colleges' }))));
+    }
+    const cards = chosen.map((c) => {
+      const d = Scholarships.get(c), link = Scholarships.link(c), [cls, label, text] = AID[d.type];
+      return h('div', { class: 'card school' },
+        h('div', { class: 'schoolhead' }, h('h3', { text: c.name }), h('span', { class: 'badge ' + cls, text: label })),
+        text ? note(text) : null,
+        d.awards.length ? h('ul', { class: 'awards' }, d.awards.map(([name, what, who]) => {
+          const fit = Scholarships.applies(who, home, c.state);
+          const whoText = who === 'in' ? `${c.state} residents only` : who === 'out' ? `Students from outside ${c.state}` : '';
+          return h('li', { class: fit === 'no' ? 'notforyou' : '' }, h('strong', { text: name }), h('span', { class: 'det', text: what }),
+            whoText ? h('span', { class: 'tagline', text: whoText + (fit === 'no' ? ' \u2014 not open to you' : fit === 'yes' ? ' \u2014 matches your home state' : '') }) : null);
+        })) : null,
+        d.note ? note(d.note) : null,
+        h('div', { class: 'row' }, outLink(link.url, link.label, true), outLink(Scholarships.search(c.name + ' net price calculator'), 'Net price calculator')));
+    });
+    return h('div', { class: 'stack' }, title,
+      note(`Scholarships at the ${chosen.length === 1 ? 'college' : chosen.length + ' colleges'} on your Preferred colleges list. The biggest awards often close between October and December of senior year.`),
+      h('p', { class: 'note warn', text: `Compiled in ${Scholarships.CHECKED}. Awards, amounts and deadlines change every year, so confirm on the college\u2019s own site before you count on one.` }),
+      home ? null : card(null, note('Some awards depend on where you live. Choose your home state on the Profile tab to see which ones are open to you.'), h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', onclick: () => showTab('profile'), text: 'Set my home state' }))),
+      stateAid(home, chosen, student),
+      cards,
+      card('For every college',
+        h('ul', { class: 'plain' },
+          h('li', { text: 'Fill out the FAFSA as soon as it opens in the fall. Many colleges need it even for some scholarships.' }),
+          h('li', { text: 'Ask each department you might major in. Many have their own awards.' }),
+          h('li', { text: 'Never pay to apply for a scholarship, and never give a bank password to get one.' })),
+        h('div', { class: 'row' }, outLink('https://studentaid.gov/h/apply-for-aid/fafsa', 'FAFSA (official)'), home && !Scholarships.STATE[home] ? outLink(Scholarships.search(home + ' state merit scholarship program official'), `Search ${home} state scholarships`) : null)));
   };
 
   /* ---------- header actions ---------- */

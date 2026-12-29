@@ -366,3 +366,16 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
 }
 .detail { min-width: 0; }
 @media (max-width: 920px) { .main { overflow-x: clip; } }
+
+/* scholarships */
+.schoolhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 6px; }
+.schoolhead h3 { font: 600 18px/1.25 var(--serif); }
+.awards { list-style: none; margin: 8px 0; padding: 0; }
+.awards li { display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.awards li:first-child { border-top: 0; }
+.awards .det { color: var(--muted); font-size: 14px; }
+.awards .tagline { font-size: 13px; font-weight: 600; color: var(--accent); }
+.awards .notforyou strong, .awards .notforyou .det { opacity: 0.6; }
+.awards .notforyou .tagline { color: var(--muted); }
+@media (max-width: 700px) { .row > a.btn { min-height: 44px; flex: 1 1 auto; } .tab.ingroup { padding: 6px 5px; } }
+@media (max-width: 380px) { .nav { gap: 2px; } .tab.ingroup { font-size: 13px; padding: 6px 3px; } }
