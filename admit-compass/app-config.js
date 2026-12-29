@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   root.AppConfig = {
-    supportEmail: 'ruhan.manohar@gmail.com',
-    publisher: 'Ruhan Anand Manohar'
+    supportEmail: 'thenextgenstudio.official@gmail.com',
+    publisher: 'NextGen Studio'
   };
 })(typeof self !== 'undefined' ? self : this);

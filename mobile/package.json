@@ -1,6 +1,6 @@
 {
   "name": "collegibility-mobile",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Collegibility for Android and iOS (Capacitor). Shared app code lives in ../admit-compass.",
   "type": "module",
