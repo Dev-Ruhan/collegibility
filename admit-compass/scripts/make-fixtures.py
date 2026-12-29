@@ -63,3 +63,14 @@ html = '<html><body style="font-family:Arial;margin:48px"><h2>Westview High Scho
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(); pg.set_content(html)
     pg.pdf(path=os.path.join(OUT, 'transcript-years.pdf'), format='Letter'); b.close()
+
+# 5) Made-up SAT score reports in two layouts (the wording and numbers around the scores imitate a typical report)
+box = lambda t, s, rng, avg, lo: f'<div style="flex:1;border:1px solid #999;padding:14px"><b>{t}</b><div style="font-size:34px">{s}</div><div>{lo}</div><div>Score Range: {rng}</div><div>Average Score (All Testers): {avg}</div></div>'
+T, R, M = ('Your Total Score', 1400, '1360&ndash;1440', 1030, '400&ndash;1600'), ('Reading and Writing', 690, '660&ndash;720', 520, '200&ndash;800'), ('Math', 710, '680&ndash;740', 510, '200&ndash;800')
+head = '<h2>SAT Score Report</h2><p>Name: Jordan Lee &nbsp; Grade: 11 &nbsp; Test date: October 4, 2025 &nbsp; Report created December 1, 2025</p>'
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page()
+    for name, style in (('sat-report.pdf', 'display:block'), ('sat-report-columns.pdf', 'display:flex;gap:10px')):
+        pg.set_content(f'<html><body style="font-family:Arial;margin:48px">{head}{box(*T)}<h3>Section Scores</h3><div style="{style}">{box(*R)}{box(*M)}</div><h3>Knowledge and Skills</h3><p>Craft and Structure, 28% of section, 13-15 questions</p></body></html>')
+        pg.pdf(path=os.path.join(OUT, name), format='Letter')
+    b.close()

@@ -282,7 +282,98 @@
           h('li', { text: 'The My matches tab ranks every college in the list by estimated chance.' }))));
   };
 
+  /* ---------- shared: choosing a PDF ---------- */
+
+  const pdfProblem = (file) => (file.size > 15 * 1024 * 1024 ? 'That file is over 15 MB. Try a smaller PDF.' : !/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name) ? 'Please choose a PDF file.' : '');
+  function pdfPicker(id, title, onFile) {
+    const fileInput = h('input', { type: 'file', accept: 'application/pdf,.pdf', id, class: 'sr' });
+    const drop = h('label', { class: 'drop', for: id, tabindex: '0' },
+      h('strong', { text: title }), h('span', { text: (window.matchMedia('(hover: none)').matches ? '' : 'or drop it here. ') + `It is read on ${Platform.place} and never uploaded or saved.` }));
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+    drop.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) onFile(f); });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) onFile(fileInput.files[0]); });
+    return [fileInput, drop];
+  }
+
   /* ---------- tab: SAT ---------- */
+
+  const satImport = { status: '', kind: 'sat', rows: [], checked: true };
+  const PSAT_NAMES = { nmsqt: 'PSAT/NMSQT', '10': 'PSAT 10', '89': 'PSAT 8/9' };
+
+  function readScores(lines) {
+    const found = SatReport.parse(lines);
+    satImport.kind = found.kind; satImport.checked = found.checked;
+    satImport.rows = found.sittings.map((x) => ({ date: x.date, ebrw: numStr(x.ebrw), math: numStr(x.math), total: numStr(x.total) }));
+    satImport.status = satImport.rows.length ? '' : 'No SAT scores were found. Check that this is your score report, or type the scores under Your sittings.';
+    renderPanel();
+  }
+  const clearSatImport = (status) => { satImport.rows = []; satImport.status = status || ''; };
+
+  /** Saves the reviewed scores. A sitting already on the list is updated instead of added twice. */
+  function saveScores() {
+    if (satImport.kind !== 'sat') {
+      const x = satImport.rows[0];
+      profile.psat = { type: satImport.kind, year: x.date.slice(0, 4), ebrw: x.ebrw, math: x.math, total: x.ebrw && x.math ? '' : x.total };
+      save(); clearSatImport(); showTab('psat'); toast('PSAT score saved.');
+      return;
+    }
+    let added = 0, updated = 0;
+    const total = (a) => (Number(a.ebrw) && Number(a.math) ? Number(a.ebrw) + Number(a.math) : Number(a.total) || 0);
+    for (const x of satImport.rows) {
+      if (!total(x)) continue;
+      const old = profile.sat.find((a) => (total(a) === total(x) && (!a.date || !x.date || a.date === x.date)) || (!total(a) && !a.ebrw && !a.math && !a.date));
+      const now = { date: x.date, ebrw: x.ebrw, math: x.math, total: x.ebrw && x.math ? '' : x.total };
+      if (old) {
+        const blank = !total(old);
+        for (const [k, v] of Object.entries(now)) if (v) old[k] = v;
+        if (now.ebrw && now.math) old.total = '';
+        if (blank) added++; else updated++;
+      } else if (profile.sat.length < 12) { profile.sat.push(Object.assign({ id: uid() }, now)); added++; }
+    }
+    save(); clearSatImport(added ? `Added ${added} sitting${added === 1 ? '' : 's'}.` : updated ? 'That score was already on your list.' : 'Nothing was added.');
+    renderPanel(); toast(satImport.status);
+  }
+
+  function satImportCard() {
+    const handle = async (file) => {
+      const problem = pdfProblem(file);
+      if (problem) { clearSatImport(problem); renderPanel(); return; }
+      clearSatImport('Reading ' + file.name + '\u2026'); renderPanel();
+      const r = await PdfText.extractPdf(await file.arrayBuffer());
+      if (currentTab !== 'sat') { clearSatImport(); return; }
+      if (!r.ok || !r.lines.length) { clearSatImport(r.error || 'This PDF is a picture, so its text cannot be read. Type the scores under Your sittings.'); renderPanel(); return; }
+      readScores(r.lines);
+    };
+    const psat = satImport.kind !== 'sat';
+    const lim = { sat: [200, 800], nmsqt: [160, 760], '10': [160, 760], '89': [120, 720] }[satImport.kind];
+    let review = null;
+    if (satImport.rows.length) {
+      const rows = psat ? satImport.rows.slice(0, 1) : satImport.rows;
+      const cell = (x, key, label, o) => { const el = h('input', Object.assign({ 'aria-label': label }, o)); el.value = x[key]; el.addEventListener('input', () => { x[key] = el.value; if (x.ebrw && x.math) x.total = String(Number(x.ebrw) + Number(x.math)); if (x.sum) x.sum.textContent = x.ebrw && x.math ? x.total : '\u2014'; }); return el; };
+      const num = (lo, hi) => ({ type: 'number', min: lo, max: hi, step: 10 });
+      review = h('div', { class: 'satreview' },
+        h('h4', { text: psat ? `This looks like a ${PSAT_NAMES[satImport.kind]} report` : 'Is this right?' }),
+        note(psat ? 'It will be saved on the PSAT tab, replacing any PSAT score there, not as an SAT score.' : 'Fix anything that looks wrong, then add it.'),
+        satImport.checked ? null : note('The scores could not be checked against a printed total, so please compare them with your report.', 'warn'),
+        h('div', { class: 'tablewrap' }, h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, ['Date', 'Reading & Writing', 'Math', 'Total', ''].map((t) => h('th', { text: t })))),
+          h('tbody', {}, rows.map((x) => h('tr', { class: 'rowin' },
+            h('td', {}, cell(x, 'date', 'Imported test date', { type: 'month', placeholder: 'YYYY-MM', maxlength: 7 })),
+            h('td', {}, cell(x, 'ebrw', 'Imported Reading & Writing', num(lim[0], lim[1]))), h('td', {}, cell(x, 'math', 'Imported Math', num(lim[0], lim[1]))),
+            h('td', {}, x.ebrw && x.math ? (x.sum = h('span', { class: 'computed', text: x.total })) : cell(x, 'total', 'Imported total', num(lim[0] * 2, lim[1] * 2))),
+            h('td', {}, rows.length > 1 ? h('button', { type: 'button', class: 'icon', 'aria-label': 'Leave this one out', text: '\u00d7', onclick: () => { satImport.rows = satImport.rows.filter((y) => y !== x); renderPanel(); } }) : null)))))),
+        h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'btn primary', text: psat ? 'Save as PSAT score' : rows.length === 1 ? 'Add this score' : `Add ${rows.length} scores`, onclick: saveScores }),
+          h('button', { type: 'button', class: 'btn', text: 'Discard', onclick: () => { clearSatImport(); renderPanel(); } })));
+    }
+    const paste = h('textarea', { rows: 4, 'aria-label': 'Score page text', placeholder: 'Total Score 1400\nReading and Writing 690\nMath 710' });
+    return card('Import a score report', pdfPicker('sat-file', 'Choose your SAT score report PDF', handle),
+      satImport.status ? h('p', { class: 'status', role: 'status', text: satImport.status }) : null,
+      review,
+      h('details', { class: 'pastebox' }, h('summary', { text: 'No PDF? Paste the text instead' }), note('Copy the text of your score page and paste it here. Only the scores and test date are used.'), paste,
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', text: 'Read scores', onclick: () => { if (!paste.value.trim()) { toast('Paste your score text first.'); return; } readScores(paste.value.slice(0, 50000).split(/\r?\n/)); } }))));
+  }
 
   RENDERERS.sat = () => {
     const summary = h('div', { class: 'statrow' });
@@ -321,8 +412,9 @@
     refresh();
     return h('div', { class: 'stack' },
       h('h2', { text: 'SAT score' }),
-      note('Add every sitting. Enter the two section scores and the total is added for you. If you only know the total, leave the sections blank and type it.'),
+      note('Import a score report, or add every sitting by hand. Enter the two section scores and the total is added for you. If you only know the total, leave the sections blank and type it.'),
       summary,
+      satImportCard(),
       card('Your sittings',
         profile.sat.length ? h('div', { class: 'tablewrap' }, h('table', { class: 'grid' }, h('thead', {}, h('tr', {}, ['Date', 'Reading & Writing', 'Math', 'Total', ''].map((t) => h('th', { text: t })))), body)) : note('No SAT scores yet.'),
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary', onclick: () => { profile.sat.push({ id: uid(), date: '', ebrw: '', math: '', total: '' }); save(); renderPanel(); }, text: 'Add a sitting' }))),
@@ -415,18 +507,11 @@
   }
 
   RENDERERS.report = () => {
-    const fileInput = h('input', { type: 'file', accept: 'application/pdf,.pdf', id: 'pdf-file', class: 'sr' });
-    const drop = h('label', { class: 'drop', for: 'pdf-file', tabindex: '0' },
-      h('strong', { text: 'Choose your report card PDF' }), h('span', { text: (window.matchMedia('(hover: none)').matches ? '' : 'or drop it here. ') + `It is read on ${Platform.place} and never uploaded or saved.` }));
-    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
-    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-    drop.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) handleFile(f); });
-    fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+    const picker = pdfPicker('pdf-file', 'Choose your report card PDF', handleFile);
 
     async function handleFile(file) {
-      if (file.size > 15 * 1024 * 1024) { reportState.status = 'That file is over 15 MB. Try a smaller PDF.'; renderPanel(); return; }
-      if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) { reportState.status = 'Please choose a PDF file.'; renderPanel(); return; }
+      const problem = pdfProblem(file);
+      if (problem) { reportState.status = problem; renderPanel(); return; }
       reportState.status = 'Reading ' + file.name + '\u2026'; reportState.rows = []; reportState.lines = []; renderPanel();
       const r = await PdfText.extractPdf(await file.arrayBuffer());
       reportState.warnings = r.warnings || [];
@@ -485,7 +570,7 @@
     return h('div', { class: 'stack' },
       h('h2', { text: 'Report card (PDF)' }),
       note('Upload a report card or transcript PDF and the classes and grades are pulled out for you to review. It works with PDFs that contain real text (most school portals). Scanned photos of paper cannot be read.'),
-      card(null, fileInput, drop,
+      card(null, picker,
         reportState.status ? h('p', { class: 'status', role: 'status', text: reportState.status }) : null,
         ...reportState.warnings.map((w) => h('p', { class: 'warn', text: w }))),
       ...review,
@@ -902,7 +987,7 @@
       if (!confirm) { confirm = true; reset.textContent = 'Press again to erase'; reset.classList.add('danger'); timer = setTimeout(() => { confirm = false; reset.textContent = 'Erase data'; reset.classList.remove('danger'); }, 4000); return; }
       clearTimeout(timer); confirm = false; reset.textContent = 'Erase data'; reset.classList.remove('danger'); setMenu(false);
       clearTimeout(saveTimer); saveTimer = null; backStack.length = 0;
-      await store.clear(); profile = defaultProfile(); reportState.rows = []; reportState.lines = []; reportState.status = ''; draftAct = null; editingId = null; focusId = null;
+      await store.clear(); profile = defaultProfile(); reportState.rows = []; reportState.lines = []; reportState.status = ''; clearSatImport(); draftAct = null; editingId = null; focusId = null;
       applyTheme(); currentTab = null; showTab('profile', true); toast('All data erased.');
     });
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);

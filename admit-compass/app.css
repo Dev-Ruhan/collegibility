@@ -379,3 +379,11 @@ button, a, label, summary, select { -webkit-tap-highlight-color: transparent; to
 .awards .notforyou .tagline { color: var(--muted); }
 @media (max-width: 700px) { .row > a.btn { min-height: 44px; flex: 1 1 auto; } .tab.ingroup { padding: 6px 5px; } }
 @media (max-width: 380px) { .nav { gap: 2px; } .tab.ingroup { font-size: 13px; padding: 6px 3px; } }
+
+/* SAT import */
+.satreview { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.satreview h4 { font: 600 16px/1.3 var(--serif); margin-bottom: 2px; }
+.pastebox { margin-top: 12px; }
+.pastebox summary { cursor: pointer; font-weight: 600; color: var(--accent); display: flex; align-items: center; }
+textarea { font: inherit; font-size: 16px; width: 100%; margin-top: 8px; padding: 9px 11px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 9px; resize: vertical; }
+textarea:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }

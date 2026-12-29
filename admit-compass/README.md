@@ -21,7 +21,7 @@ Needs Chrome 111 or newer. After editing files, click the reload arrow on the ex
 | Tab | What it does |
 | --- | --- |
 | **Profile & GPA** | Home state, grade, unweighted GPA (compared with colleges) and optional weighted GPA. One click fills GPA from your Grades tab. |
-| **SAT** | Every sitting with Reading & Writing and Math. Totals are added for you; best sitting and superscore are shown. Total-only entry works too. |
+| **SAT** | Import a score report PDF or pasted text, or type scores. Every sitting with Reading & Writing and Math. Totals are added for you; best sitting and superscore are shown. Total-only entry works too. |
 | **PSAT** | PSAT/NMSQT, PSAT 10 or PSAT 8/9. Gives a rough SAT projection, used only if you have no SAT. |
 | **Grades** | Every class with level (Regular, Honors, AP, IB, Dual enrollment), grade (letter or %), year and credits. Calculates unweighted and weighted GPA and GPA by grade. Blank grade = in progress (counts for rigor, not GPA). |
 | **Report card (PDF)** | Upload a PDF; classes and grades are extracted, shown in an editable review table, and imported only when you confirm. |
@@ -70,6 +70,7 @@ lib/gpa.js           Grade parsing and GPA math
 lib/activities.js    Activity scoring
 lib/pdf-text.js      Dependency-free PDF text reader
 lib/report-card.js   Turns PDF text lines into course rows
+lib/sat-report.js    Finds SAT/PSAT scores in a score report
 data/colleges.js     Approximate college profiles
 data/ap-courses.js   AP course list with nicknames
 data/scholarships.js Scholarships by college (update every fall)

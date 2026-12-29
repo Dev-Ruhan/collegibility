@@ -16,6 +16,7 @@ Which colleges fit your numbers? Collegibility compares your GPA, test scores, c
 
 - Enter your GPA, or let the app calculate it from your grades
 - Track every SAT sitting and your superscore, or project from a PSAT
+- Import SAT scores from a score report PDF
 - Import classes from a report card PDF and check them before saving
 - Add AP classes, exam scores, clubs, sports, jobs and volunteering
 - Compare yourself with more than 70 colleges, or add your own
